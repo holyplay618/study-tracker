@@ -2,26 +2,41 @@ import React, { useState, useEffect } from 'react';
 import { Trash2, Edit3, Calendar, Clock, FileText, X } from 'lucide-react';
 import { getAllSessions, deleteSession, updateSession, getSubjects } from '../../utils/storage';
 
-export default function SessionLog() {
-  const [sessions, setSessions] = useState([]);
+export default function SessionLog({ sessions: propsSessions, onDeleteSession, onUpdateSession }) {
+  const [sessions, setSessions] = useState(() => propsSessions || getAllSessions());
   const [subjects, setSubjects] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSession, setEditingSession] = useState(null);
   const [notesText, setNotesText] = useState('');
 
-  // Initial load
+  // Initial load of subjects
   useEffect(() => {
-    refreshData();
+    setSubjects(getSubjects());
   }, []);
 
+  // Sync sessions when propsSessions change
+  useEffect(() => {
+    if (propsSessions) {
+      setSessions(propsSessions);
+    } else {
+      setSessions(getAllSessions());
+    }
+  }, [propsSessions]);
+
   const refreshData = () => {
-    setSessions(getAllSessions());
+    if (!propsSessions) {
+      setSessions(getAllSessions());
+    }
     setSubjects(getSubjects());
   };
 
   const handleDelete = (id) => {
-    deleteSession(id);
-    refreshData();
+    if (onDeleteSession) {
+      onDeleteSession(id);
+    } else {
+      deleteSession(id);
+      refreshData();
+    }
   };
 
   const handleOpenEdit = (session) => {
@@ -32,10 +47,14 @@ export default function SessionLog() {
 
   const handleSaveNotes = () => {
     if (editingSession) {
-      updateSession(editingSession.id, { notes: notesText });
+      if (onUpdateSession) {
+        onUpdateSession(editingSession.id, { notes: notesText });
+      } else {
+        updateSession(editingSession.id, { notes: notesText });
+        refreshData();
+      }
       setIsModalOpen(false);
       setEditingSession(null);
-      refreshData();
     }
   };
 

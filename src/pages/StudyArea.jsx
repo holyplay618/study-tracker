@@ -7,7 +7,7 @@ import { deleteSession, updateSession } from '../utils/storage';
  * StudyArea – full featured timer and session tracker.
  * Implements normal and Pomodoro modes, subject selection, notes, and daily stats.
  */
-export default function StudyArea({ settings, subjects, activeSubjectId, setActiveSubjectId, onSessionComplete, sessions, goals, onSaveGoals, streak }) {
+export default function StudyArea({ settings, subjects, activeSubjectId, setActiveSubjectId, onSessionComplete, sessions, goals, onSaveGoals, streak, onDeleteSession, onUpdateSession }) {
   // ==== Core timer state ====
   const [mode, setMode] = useState('normal'); // 'normal' | 'pomodoro'
   const [sessionMinutes, setSessionMinutes] = useState(30); // for normal mode
@@ -28,12 +28,15 @@ export default function StudyArea({ settings, subjects, activeSubjectId, setActi
 
   // Load initial data
   useEffect(() => {
-  if (!subjectId && subjects.length > 0) setSubjectId(subjects[0].id);
-  // sync with parent activeSubjectId
-  if (activeSubjectId && subjectId !== activeSubjectId) setSubjectId(activeSubjectId);
-  // initial today's sessions
-  refreshToday();
-}, [subjects, activeSubjectId]);
+    if (!subjectId && subjects.length > 0) setSubjectId(subjects[0].id);
+    // sync with parent activeSubjectId
+    if (activeSubjectId && subjectId !== activeSubjectId) setSubjectId(activeSubjectId);
+  }, [subjects, activeSubjectId]);
+
+  // Sync today's sessions when the global sessions list changes
+  useEffect(() => {
+    refreshToday();
+  }, [sessions]);
 
   // Keep timer in sync with selected duration
   useEffect(() => {
@@ -103,21 +106,29 @@ export default function StudyArea({ settings, subjects, activeSubjectId, setActi
   };
 
   const handleSaveSession = () => {
-  const durationSec = mode === 'normal' ? sessionMinutes * 60 - timeLeft : (pomodoroPhase === 'work' ? 25 * 60 : 5 * 60) - timeLeft;
-  const duration = Math.max(0, Math.round(durationSec / 60)); // store minutes
-  const sessionData = {
-    id: `sess-${Date.now()}`,
-    subjectId,
-    duration,
-    timestamp: new Date().toISOString(),
-    notes,
-    mode,
+    const durationSec = mode === 'normal' 
+      ? (sessionMinutes * 60 - timeLeft) 
+      : ((pomodoroPhase === 'work' ? 25 * 60 : 5 * 60) - timeLeft);
+    const duration = Math.max(0, durationSec);
+    const selectedSubject = subjects.find(s => s.id === subjectId) || subjects[0];
+    const subjectName = selectedSubject ? selectedSubject.name : 'Other';
+    const timestampStr = new Date().toISOString();
+    const dateStr = timestampStr.split('T')[0];
+
+    const sessionData = {
+      id: `sess-${Date.now()}`,
+      subject: subjectName,
+      subjectId: subjectId || (selectedSubject ? selectedSubject.id : ''),
+      duration,
+      timestamp: timestampStr,
+      notes,
+      date: dateStr,
+      mode,
+    };
+    onSessionComplete(sessionData);
+    setNotes('');
+    resetTimer();
   };
-  onSessionComplete(sessionData);
-  setNotes('');
-  resetTimer();
-  refreshToday();
-};
 
   const refreshToday = () => {
   const today = sessions.filter(s => {
@@ -129,8 +140,12 @@ export default function StudyArea({ settings, subjects, activeSubjectId, setActi
 };
 
   const handleDelete = id => {
-    deleteSession(id);
-    refreshToday();
+    if (onDeleteSession) {
+      onDeleteSession(id);
+    } else {
+      deleteSession(id);
+      refreshToday();
+    }
   };
 
   const openEdit = session => {
@@ -144,13 +159,17 @@ export default function StudyArea({ settings, subjects, activeSubjectId, setActi
   const saveEdit = () => {
     const { session } = editModal;
     if (!session) return;
-    updateSession(session.id, { notes: session.notes });
+    if (onUpdateSession) {
+      onUpdateSession(session.id, { notes: session.notes });
+    } else {
+      updateSession(session.id, { notes: session.notes });
+      refreshToday();
+    }
     closeEdit();
-    refreshToday();
   };
 
   // ==== Statistics ====
-  const totalMinutes = todaySessions.reduce((sum, s) => sum + (s.duration || 0), 0);
+  const totalMinutes = Math.round(todaySessions.reduce((sum, s) => sum + (s.duration || 0), 0) / 60);
   const sessionCount = todaySessions.length;
   const avgLength = sessionCount ? (totalMinutes / sessionCount).toFixed(1) : 0;
 
@@ -279,7 +298,7 @@ export default function StudyArea({ settings, subjects, activeSubjectId, setActi
               >
                 <div>
                   <p className="text-sm text-blue-200">
-                    {session.subject} — {session.duration} min
+                    {session.subject} — {Math.round((session.duration || 0) / 60)} min
                   </p>
                   <p className="text-xs text-gray-400">
                     {new Date(session.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

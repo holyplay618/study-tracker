@@ -12,8 +12,8 @@ export default function Dashboard({ sessions, subjects, goals, streak, setActive
   const todaySessions = sessions.filter(
     (s) => new Date(s.timestamp).toISOString().split('T')[0] === todayStr
   );
-  const todaySeconds = todaySessions.reduce((acc, s) => acc + s.duration, 0);
-  const todayHours = (todaySeconds / 3600).toFixed(1);
+  const todaySeconds = todaySessions.reduce((sum, s) => sum + (s.duration || 0), 0);
+  const todayHours = (todaySeconds / 3600).toFixed(2);
   const dailyProgress = Math.min(Math.round((parseFloat(todayHours) / goals.dailyHours) * 100), 100);
 
   // Quick stats array
@@ -128,7 +128,7 @@ export default function Dashboard({ sessions, subjects, goals, streak, setActive
               <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl">
                 <span className="block text-xs font-medium text-slate-400">Remaining</span>
                 <span className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                  {Math.max(0, goals.dailyHours - parseFloat(todayHours)).toFixed(1)} hrs
+                  {Math.max(0, goals.dailyHours - parseFloat(todayHours)).toFixed(2)} hrs
                 </span>
               </div>
             </div>
@@ -163,7 +163,7 @@ export default function Dashboard({ sessions, subjects, goals, streak, setActive
             const subSeconds = sessions
               .filter((s) => s.subjectId === sub.id)
               .reduce((acc, s) => acc + s.duration, 0);
-            const subHours = (subSeconds / 3600).toFixed(1);
+            const subHours = (subSeconds / 3600).toFixed(2);
             const subjectProgress = Math.min(Math.round((parseFloat(subHours) / sub.targetHours) * 100), 100);
 
             return (

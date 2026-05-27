@@ -1,26 +1,36 @@
 import { getAllSessions, getSubjects } from './storage';
 
 // Helper to convert seconds to rounded hours (1 decimal)
-const secondsToHours = (seconds) => Number((seconds / 3600).toFixed(1));
+const secondsToHours = (seconds) => Number((seconds / 3600).toFixed(2));
 
 /**
  * Total study hours across all sessions.
  */
-export const getTotalStudyHours = () => {
-  const sessions = getAllSessions();
-  const totalSeconds = sessions.reduce((sum, s) => sum + (s.duration || 0), 0);
+export const getTotalHours = (sessions) => {
+  const finalSessions = sessions || getAllSessions();
+  const totalSeconds = finalSessions.reduce((sum, s) => sum + (s.duration || 0), 0);
   return secondsToHours(totalSeconds);
 };
 
+export const getTotalSessions = (sessions) => {
+  const finalSessions = sessions || getAllSessions();
+  return finalSessions.length;
+};
+
+/**
+ * Total study hours across all sessions.
+ */
+export const getTotalStudyHours = getTotalHours;
+
 // Alias for backward compatibility
-export const calculateTotalHours = getTotalStudyHours;
+export const calculateTotalHours = getTotalHours;
 
 /**
  * Hours aggregated by subject name.
  * Returns an object: { [subjectName]: hours }
  */
-export const getHoursBySubject = () => {
-  const sessions = getAllSessions();
+export const getHoursBySubject = (sessions) => {
+  const finalSessions = sessions || getAllSessions();
   const subjects = getSubjects();
   const unknown = 'Other';
   const hoursMap = {};
@@ -31,9 +41,9 @@ export const getHoursBySubject = () => {
   });
   hoursMap[unknown] = 0;
 
-  sessions.forEach((s) => {
+  finalSessions.forEach((s) => {
     const sub = subjects.find((subj) => subj.id === s.subjectId);
-    const name = sub ? sub.name : unknown;
+    const name = sub ? sub.name : (s.subject || unknown);
     hoursMap[name] = (hoursMap[name] || 0) + (s.duration || 0);
   });
 
@@ -48,17 +58,18 @@ export const getHoursBySubject = () => {
  * Daily breakdown for the last 7 days (including today).
  * Returns [{ date: 'YYYY-MM-DD', hours: number }, ...]
  */
-export const getDailyBreakdown = () => {
-  const sessions = getAllSessions();
+export const getDailyBreakdown = (sessions) => {
+  const finalSessions = sessions || getAllSessions();
   const result = [];
   const today = new Date();
   for (let i = 6; i >= 0; i--) {
     const date = new Date(today);
     date.setDate(today.getDate() - i);
     const dateStr = date.toISOString().split('T')[0];
-    const daySessions = sessions.filter(
-      (s) => new Date(s.timestamp).toISOString().split('T')[0] === dateStr
-    );
+    const daySessions = finalSessions.filter((s) => {
+      const sDate = s.date || (s.timestamp ? s.timestamp.split('T')[0] : '');
+      return sDate === dateStr;
+    });
     const totalSec = daySessions.reduce((sum, s) => sum + (s.duration || 0), 0);
     result.push({ date: dateStr, hours: secondsToHours(totalSec) });
   }
@@ -84,10 +95,16 @@ export const getMostStudiedSubject = () => {
 /**
  * Consecutive days with at least one study session up to today.
  */
-export const getStudyStreak = () => {
-  const sessions = getAllSessions();
+export const getStudyStreak = (sessions) => {
+  const finalSessions = sessions || getAllSessions();
   const studyDays = new Set(
-    sessions.map((s) => new Date(s.timestamp).toISOString().split('T')[0])
+    finalSessions.map((s) => {
+      try {
+        return s.date || new Date(s.timestamp).toISOString().split('T')[0];
+      } catch {
+        return '';
+      }
+    }).filter(d => d !== '')
   );
   let streak = 0;
   let cursor = new Date(); // today
@@ -151,14 +168,14 @@ export const getWeeklyStudyHistory = (sessions) => {
       (s) => new Date(s.timestamp).toISOString().split('T')[0] === dateStr
     );
     const totalSec = daySessions.reduce((sum, s) => sum + (s.duration || 0), 0);
-    result.push({ date: dateStr, hours: Number((totalSec / 3600).toFixed(1)) });
+    result.push({ date: dateStr, hours: Number((totalSec / 3600).toFixed(2)) });
   }
   return result;
 };
 
 export const getSubjectBreakdown = (sessions, subjects) => {
   const totalSeconds = sessions.reduce((sum, s) => sum + (s.duration || 0), 0);
-  const totalHours = Number((totalSeconds / 3600).toFixed(1));
+  const totalHours = Number((totalSeconds / 3600).toFixed(2));
   const hoursMap = {};
   subjects.forEach((sub) => {
     hoursMap[sub.id] = { name: sub.name, color: sub.color, seconds: 0 };
@@ -170,7 +187,7 @@ export const getSubjectBreakdown = (sessions, subjects) => {
     }
   });
   const result = subjects.map((sub) => {
-    const hours = Number((hoursMap[sub.id].seconds / 3600).toFixed(1));
+    const hours = Number((hoursMap[sub.id].seconds / 3600).toFixed(2));
     const percentage = totalHours > 0 ? Math.round((hours / totalHours) * 100) : 0;
     return { id: sub.id, name: sub.name, color: sub.color, hours, percentage };
   });

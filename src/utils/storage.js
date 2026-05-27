@@ -50,6 +50,7 @@ export const saveSession = (sessionData) => {
     const newSession = {
       id: sessionData.id || `sess-${Date.now()}`,
       subject: sessionData.subject,
+      subjectId: sessionData.subjectId || '',
       duration: sessionData.duration,
       timestamp: sessionData.timestamp || new Date().toISOString(),
       notes: sessionData.notes || '',

@@ -55,13 +55,37 @@ export default function App() {
 
   // Core Event Handlers
   const handleSessionComplete = (newSession) => {
-    const updatedSessions = storage.saveSession(newSession);
-    setSessions(updatedSessions);
-    
-    // Update streak immediately
-    const updatedStreak = calculateStreak(updatedSessions);
-    setStreak(updatedStreak);
-    storage.saveStreak({ current: updatedStreak, max: Math.max(updatedStreak, storage.getStreak().max || 0), lastStudyDate: new Date().toISOString() });
+    const success = storage.saveSession(newSession);
+    if (success) {
+      const updatedSessions = storage.getSessions();
+      setSessions(updatedSessions);
+      
+      // Update streak immediately
+      const updatedStreak = calculateStreak(updatedSessions);
+      setStreak(updatedStreak);
+      storage.saveStreak({ current: updatedStreak, max: Math.max(updatedStreak, storage.getStreak().max || 0), lastStudyDate: new Date().toISOString() });
+    }
+  };
+
+  const handleDeleteSession = (id) => {
+    const success = storage.deleteSession(id);
+    if (success) {
+      const updatedSessions = storage.getSessions();
+      setSessions(updatedSessions);
+      
+      // Update streak immediately
+      const updatedStreak = calculateStreak(updatedSessions);
+      setStreak(updatedStreak);
+      storage.saveStreak({ current: updatedStreak, max: Math.max(updatedStreak, storage.getStreak().max || 0), lastStudyDate: new Date().toISOString() });
+    }
+  };
+
+  const handleUpdateSession = (id, data) => {
+    const success = storage.updateSession(id, data);
+    if (success) {
+      const updatedSessions = storage.getSessions();
+      setSessions(updatedSessions);
+    }
   };
 
   const handleSaveSettings = (newSettings) => {
@@ -83,7 +107,7 @@ export default function App() {
   };
 
   const handleClearSessions = () => {
-    storage.clearSessions();
+    storage.clearAllSessions();
     setSessions([]);
     const resetStreak = 0;
     setStreak(resetStreak);
@@ -162,17 +186,17 @@ export default function App() {
 
         {/* Content Wrapper */}
         <main className="flex-1 overflow-hidden min-w-0">
-          {activeTab === 'dashboard' && (
-            <Dashboard
-              sessions={sessions}
-              subjects={subjects}
-              goals={goals}
-              streak={streak}
-              setActiveTab={setActiveTab}
-            />
-          )}
+  <div className={activeTab === 'dashboard' ? '' : 'hidden'}>
+    <Dashboard
+      sessions={sessions}
+      subjects={subjects}
+      goals={goals}
+      streak={streak}
+      setActiveTab={setActiveTab}
+    />
+  </div>
 
-          {activeTab === 'study' && (
+          <div className={activeTab === 'study' ? '' : 'hidden'}>
             <StudyArea
               settings={settings}
               subjects={subjects}
@@ -183,31 +207,35 @@ export default function App() {
               goals={goals}
               onSaveGoals={handleSaveGoals}
               streak={streak}
+              onDeleteSession={handleDeleteSession}
+              onUpdateSession={handleUpdateSession}
             />
-          )}
+          </div>
 
-          {activeTab === 'analytics' && (
+          <div className={activeTab === 'analytics' ? '' : 'hidden'}>
             <Analytics
               sessions={sessions}
               subjects={subjects}
               goals={goals}
               onClearSessions={handleClearSessions}
+              onDeleteSession={handleDeleteSession}
+              onUpdateSession={handleUpdateSession}
             />
-          )}
+          </div>
 
-          {activeTab === 'subjects' && (
+          <div className={activeTab === 'subjects' ? '' : 'hidden'}>
             <SubjectManager
               subjects={subjects}
               onSaveSubjects={handleSaveSubjects}
             />
-          )}
+          </div>
 
-          {activeTab === 'settings' && (
+          <div className={activeTab === 'settings' ? '' : 'hidden'}>
             <Settings
               settings={settings}
               onSaveSettings={handleSaveSettings}
             />
-          )}
+          </div>
         </main>
       </div>
 
